@@ -34,6 +34,8 @@ MAX_HISTORY_REQUESTS = 30
 DOWNLOAD_TIMEOUT = 600.0
 UPDATE_TIMEOUT = 10.0
 SEND_TIMEOUT = 30.0
+FILE_SEND_TIMEOUT = 300.0
+PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 
 MEDIA_TYPES = {
     "messagePhoto": "photo",
@@ -540,13 +542,36 @@ def send_allowed(ctx: Ctx, chat: dict[str, Any]) -> None:
         raise CliError(f"chat {chat['id']} is not in CLI_SEND_ALLOWLIST", EXIT_SEND)
 
 
+def input_content(text: str, path: str | None) -> dict[str, Any]:
+    formatted = {"@type": "formattedText", "text": text}
+    if path is None:
+        return {"@type": "inputMessageText", "text": formatted}
+    local = {"@type": "inputFileLocal", "path": path}
+    if os.path.splitext(path)[1].lower() in PHOTO_EXTS:
+        return {
+            "@type": "inputMessagePhoto",
+            "photo": {"@type": "inputPhoto", "photo": local},
+            "caption": formatted,
+        }
+    return {
+        "@type": "inputMessageDocument",
+        "document": {"@type": "inputDocument", "document": local},
+        "caption": formatted,
+    }
+
+
 def send(ctx: Ctx, args: argparse.Namespace) -> Output:
     ensure_send_enabled()
     chat = ctx.resolve(args.chat, strict=True)
     send_allowed(ctx, chat)
     text = sys.stdin.read() if args.text == "-" else args.text
     text = text.rstrip("\n")
-    if not text.strip():
+    path = None
+    if args.file:
+        path = os.path.abspath(os.path.expanduser(args.file))
+        if not os.path.isfile(path):
+            raise CliError(f"no such file: {args.file}", EXIT_USAGE)
+    elif not text.strip():
         raise CliError("empty message", EXIT_USAGE)
 
     results: dict[int, dict[str, Any]] = {}
@@ -562,10 +587,7 @@ def send(ctx: Ctx, args: argparse.Namespace) -> Output:
 
     params: dict[str, Any] = {
         "chat_id": chat["id"],
-        "input_message_content": {
-            "@type": "inputMessageText",
-            "text": {"@type": "formattedText", "text": text},
-        },
+        "input_message_content": input_content(text, path),
     }
     if args.reply_to:
         params["reply_to"] = {
@@ -574,7 +596,10 @@ def send(ctx: Ctx, args: argparse.Namespace) -> Output:
         }
     temp_id = ctx.call("sendMessage", **params)["id"]
     with done:
-        done.wait_for(lambda: temp_id in results, timeout=SEND_TIMEOUT)
+        done.wait_for(
+            lambda: temp_id in results,
+            timeout=FILE_SEND_TIMEOUT if path else SEND_TIMEOUT,
+        )
     update = results.get(temp_id)
 
     title = chat.get("title", "")
@@ -591,6 +616,11 @@ def send(ctx: Ctx, args: argparse.Namespace) -> Output:
 
 
 def mark_read(ctx: Ctx, args: argparse.Namespace) -> Output:
+    if not config.CLI_MARK_READ:
+        raise CliError(
+            "mark-read is disabled; set CLI_MARK_READ = True in ~/.config/tg/conf.py",
+            EXIT_SEND,
+        )
     chat = ctx.resolve(args.chat, strict=True)
     chat_id = chat["id"]
     before = chat.get("unread_count", 0)

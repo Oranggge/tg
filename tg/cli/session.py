@@ -111,6 +111,7 @@ def open_session(sync_timeout: float, interactive: bool = False) -> Session:
             files_directory=config.FILES_DIR,
             tdlib_verbosity=config.TDLIB_VERBOSITY,
             library_path=config.TDLIB_PATH,
+            device_model=config.DEVICE_MODEL,
         )
     except BaseException:
         lock_file.close()

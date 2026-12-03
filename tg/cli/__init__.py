@@ -84,12 +84,22 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=_bounded(1, 100), default=20)
     p.add_argument("--offset", help="value from the previous next: line")
 
-    p = sub.add_parser("send", parents=[common], help="send a text message")
+    p = sub.add_parser("send", parents=[common], help="send a text message or a file")
     p.add_argument("chat")
-    p.add_argument("text", help="message text, - reads stdin")
+    p.add_argument(
+        "text",
+        nargs="?",
+        default="",
+        help="message text or file caption, - reads stdin",
+    )
     p.add_argument("--reply-to", type=int, help="msg_id to reply to")
+    p.add_argument(
+        "--file", help="send this file: jpg, png, webp as a photo, others as a document"
+    )
 
-    p = sub.add_parser("mark-read", parents=[common], help="mark a chat as read")
+    p = sub.add_parser(
+        "mark-read", parents=[common], help="mark a chat as read (needs CLI_MARK_READ)"
+    )
     p.add_argument("chat")
     p.add_argument("--up-to", type=int, help="mark read up to this msg_id")
 

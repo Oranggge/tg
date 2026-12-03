@@ -1,6 +1,8 @@
 import argparse
 import io
+import os
 import shlex
+import tempfile
 import unittest
 from collections.abc import Callable
 from typing import Any
@@ -436,8 +438,43 @@ class SendTest(unittest.TestCase):
         params = self.session.log[-1][1]
         self.assertEqual(params["input_message_content"]["text"]["text"], "from stdin")
 
+    def test_sends_photo_and_document_with_caption(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, kind in (
+                ("a.JPG", "inputMessagePhoto"),
+                ("b.pdf", "inputMessageDocument"),
+            ):
+                path = os.path.join(tmp, name)
+                open(path, "w").close()
+                self.send(True, [], ["1", "cap", "--file", path])
+                content = self.session.log[-1][1]["input_message_content"]
+                self.assertEqual(content["@type"], kind)
+                self.assertEqual(content["caption"]["text"], "cap")
+            self.send(True, [], ["1", "--file", path])
+            self.assertEqual(
+                self.session.log[-1][1]["input_message_content"]["caption"]["text"], ""
+            )
+
+    def test_missing_file(self) -> None:
+        self.assert_blocked(EXIT_USAGE, True, [], ["1", "--file", "/nonexistent/x.pdf"])
+
 
 class MarkReadTest(unittest.TestCase):
+    def setUp(self) -> None:
+        patcher = patch.object(config, "CLI_MARK_READ", True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_disabled_by_default(self) -> None:
+        session = FakeSession([make_chat(1, "Ann", unread=4, last_message_id=50)])
+        with (
+            patch.object(config, "CLI_MARK_READ", False),
+            self.assertRaises(CliError) as e,
+        ):
+            run(session, ["mark-read", "1"])
+        self.assertEqual(e.exception.code, EXIT_SEND)
+        self.assertNotIn("viewMessages", session.methods())
+
     def test_marks_read_and_clears_marked_unread(self) -> None:
         session = FakeSession(
             [make_chat(1, "Ann", unread=4, last_message_id=50, marked_unread=True)]

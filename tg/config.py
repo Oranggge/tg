@@ -28,6 +28,8 @@ API_HASH = "fd121358f59d764c57c55871aa0807ca"
 
 PHONE: str | None = None
 ENC_KEY = ""
+# Name shown for this session in Telegram's Settings > Devices.
+DEVICE_MODEL = "python-telegram"
 
 
 def _bundled_tdlib_path() -> str | None:
@@ -112,6 +114,7 @@ SAVED_MESSAGES = "Saved Messages"
 
 CLI_SEND = False
 CLI_SEND_ALLOWLIST: list[int | str] = []
+CLI_MARK_READ = False
 KEY_ALIASES: dict[str, str] = keymaps.RU
 
 if os.path.isfile(CONFIG_FILE):
