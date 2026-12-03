@@ -455,6 +455,15 @@ class SendTest(unittest.TestCase):
                 self.session.log[-1][1]["input_message_content"]["caption"]["text"], ""
             )
 
+    def test_big_photo_goes_as_document(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "big.png")
+            with open(path, "wb") as f:
+                f.truncate(commands.PHOTO_MAX_SIZE + 1)
+            self.send(True, [], ["1", "--file", path])
+        content = self.session.log[-1][1]["input_message_content"]
+        self.assertEqual(content["@type"], "inputMessageDocument")
+
     def test_missing_file(self) -> None:
         self.assert_blocked(EXIT_USAGE, True, [], ["1", "--file", "/nonexistent/x.pdf"])
 

@@ -36,6 +36,8 @@ UPDATE_TIMEOUT = 10.0
 SEND_TIMEOUT = 30.0
 FILE_SEND_TIMEOUT = 300.0
 PHOTO_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+# Telegram rejects bigger photos; those go as documents.
+PHOTO_MAX_SIZE = 10 * 10**6
 
 MEDIA_TYPES = {
     "messagePhoto": "photo",
@@ -547,7 +549,8 @@ def input_content(text: str, path: str | None) -> dict[str, Any]:
     if path is None:
         return {"@type": "inputMessageText", "text": formatted}
     local = {"@type": "inputFileLocal", "path": path}
-    if os.path.splitext(path)[1].lower() in PHOTO_EXTS:
+    ext = os.path.splitext(path)[1].lower()
+    if ext in PHOTO_EXTS and os.path.getsize(path) <= PHOTO_MAX_SIZE:
         return {
             "@type": "inputMessagePhoto",
             "photo": {"@type": "inputPhoto", "photo": local},
